@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>The Great Dumpling Crawl</title>
+<meta name="theme-color" content="#0d5c45">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400;12..96,600;12..96,800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.js"></script>
+<style>
+:root{
+  --jade:#0d5c45; --jade-ink:#ffffff; --sign:#ffd23f; --sign-ink:#2a1e00;
+  --chili:#c4321f; --bg:#eef2ee; --surface:#ffffff; --ink:#14201c; --muted:#5b6862;
+  --line:#d6ded8; --soft:#e3eae5;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --jade:#0f6b51; --jade-ink:#ffffff; --sign:#ffd23f; --sign-ink:#2a1e00;
+    --chili:#ff6b55; --bg:#0e1513; --surface:#17211e; --ink:#e8efeb; --muted:#9aaba3;
+    --line:#2a3833; --soft:#1f2b27;
+    color-scheme: dark;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:var(--bg); color:var(--ink);
+  font-family:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-size:16px; line-height:1.45;
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+header{
+  background:var(--jade); color:var(--jade-ink);
+  padding:calc(28px + env(safe-area-inset-top,0px)) 20px 26px;
+}
+.hwrap,.wrap{max-width:620px;margin:0 auto}
+header h1{
+  font-size:clamp(38px,11vw,60px); line-height:.92; font-weight:800;
+  letter-spacing:-.02em; margin:0;
+}
+header p{margin:12px 0 0;opacity:.85;font-size:15px}
+.wrap{padding:18px 14px 40px}
+section{margin:0 0 22px}
+h2{font-size:22px;font-weight:800;margin:0 0 10px;letter-spacing:-.01em}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:18px}
+.muted{color:var(--muted)}
+.small{font-size:13px}
+a{color:inherit}
+a.map{color:var(--muted);font-size:14px;text-decoration:underline;text-underline-offset:2px}
+
+/* The current stop */
+.now{border:3px solid var(--ink);border-radius:6px;background:var(--surface);padding:18px}
+.now .state{font-size:14px;font-weight:600;color:var(--muted);margin:0 0 4px}
+.now .state.live{color:var(--chili)}
+.now .state.live::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--chili);margin-right:7px;vertical-align:1px;animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.25}}
+@media (prefers-reduced-motion:reduce){.now .state.live::before{animation:none}}
+.now h3{font-size:30px;line-height:1.05;margin:0 0 4px;font-weight:800}
+.dots{display:flex;flex-wrap:wrap;gap:5px;margin:14px 0 4px}
+.dots i{width:14px;height:14px;border-radius:50%;background:var(--soft);border:1px solid var(--line)}
+.dots i.on{background:var(--jade);border-color:var(--jade)}
+label{display:block;font-size:14px;font-weight:600;margin:16px 0 6px}
+input,select{
+  width:100%;font:inherit;font-size:16px;color:var(--ink);background:var(--bg);
+  border:1px solid var(--line);border-radius:6px;padding:12px;
+}
+.scores{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:4px 0 14px}
+.scores button{
+  font:inherit;font-size:20px;font-weight:800;padding:12px 0;border-radius:6px;
+  background:var(--bg);color:var(--ink);border:1px solid var(--line);cursor:pointer;
+}
+.scores button[aria-pressed="true"]{background:var(--sign);color:var(--sign-ink);border-color:var(--sign-ink)}
+.btn{
+  display:block;width:100%;font:inherit;font-size:17px;font-weight:800;
+  padding:14px;border:0;border-radius:6px;background:var(--jade);color:var(--jade-ink);cursor:pointer;
+}
+.btn.alt{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
+.btn.warn{background:var(--chili);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.msg{font-size:14px;margin:10px 0 0;min-height:1em}
+.msg.err{color:var(--chili);font-weight:600}
+.voted{background:var(--soft);border-radius:6px;padding:14px;margin-top:14px}
+.voted strong{font-size:22px}
+
+/* The reveal: a yellow shop price sign */
+.reveal{background:var(--sign);color:var(--sign-ink);border-radius:6px;padding:18px;margin-top:4px;transform:rotate(-1deg)}
+.reveal .big{font-size:64px;font-weight:800;line-height:1;letter-spacing:-.03em}
+.reveal .big small{font-size:22px;font-weight:600}
+
+/* Leaderboard rows: price tags */
+.board{list-style:none;margin:0;padding:0}
+.board li{
+  display:grid;grid-template-columns:42px 1fr auto;align-items:center;gap:12px;
+  background:var(--surface);border:1px solid var(--line);border-radius:6px;
+  padding:12px 14px;margin-bottom:8px;
+}
+.board li.first{border:3px solid var(--ink)}
+.board .rk{font-size:26px;font-weight:800;text-align:center}
+.board .nm{font-weight:800;font-size:18px;line-height:1.15}
+.board .meta{font-size:13px;color:var(--muted);margin-top:2px}
+.board .tag{
+  background:var(--sign);color:var(--sign-ink);font-weight:800;font-size:22px;
+  padding:6px 10px;border-radius:4px;font-variant-numeric:tabular-nums;min-width:64px;text-align:center;
+}
+.up{color:var(--jade);font-weight:800}
+.down{color:var(--chili);font-weight:800}
+@media (prefers-color-scheme: dark){.up{color:#4fd1a5}}
+
+.stops{list-style:none;margin:0;padding:0}
+.stops li{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.stops li:last-child{border-bottom:0}
+.stops .st{font-size:14px;color:var(--muted);white-space:nowrap;text-align:right}
+.stops .st.on{color:var(--chili);font-weight:800}
+.stops .st.done{color:var(--ink);font-weight:800}
+
+details.org summary{cursor:pointer;font-weight:800;font-size:16px;padding:4px 0}
+details.org .btn{margin-top:10px}
+.hidden{display:none!important}
+:focus-visible{outline:3px solid var(--sign);outline-offset:2px}
+footer{text-align:center;color:var(--muted);font-size:13px;padding:10px 0 30px}
+</style>
+</head>
+<body>
+<header>
+  <div class="hwrap">
+    <h1>The Great<br>Dumpling Crawl</h1>
+    <p>Chinatown, NYC. 17 critics, one winner. Starting at Sláinte, 304 Bowery.</p>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- Only shown if the key is missing from the file -->
+  <section id="setup" class="panel hidden">
+    <h2>Connect the leaderboard</h2>
+    <p class="muted">Paste the Supabase publishable key (starts with sb_publishable_). This only needs to be done if the key wasn’t built into the page.</p>
+    <label for="keyInput">Publishable key</label>
+    <input id="keyInput" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="sb_publishable_…">
+    <button class="btn" id="keyBtn" style="margin-top:12px">Connect</button>
+    <p class="msg" id="keyMsg"></p>
+  </section>
+
+  <div id="app" class="hidden">
+    <section class="now" id="now">
+      <p class="state" id="nowState">Loading…</p>
+      <h3 id="nowName"></h3>
+      <div id="nowAddr"></div>
+
+      <div id="countArea" class="hidden">
+        <div class="dots" id="dots" aria-hidden="true"></div>
+        <p class="small muted" id="countText"></p>
+      </div>
+
+      <div id="voteArea" class="hidden">
+        <label for="nick">Your nickname</label>
+        <input id="nick" maxlength="24" autocomplete="nickname" placeholder="Use the same one all day">
+        <label id="scoreLabel">How good were the dumplings?</label>
+        <div class="scores" id="scores" role="group" aria-labelledby="scoreLabel"></div>
+        <button class="btn" id="voteBtn" disabled>Submit my score</button>
+        <p class="msg" id="voteMsg">Nobody sees scores until the round closes.</p>
+      </div>
+
+      <div id="votedArea" class="voted hidden"></div>
+      <div id="revealArea" class="hidden"></div>
+    </section>
+
+    <section>
+      <h2>Leaderboard</h2>
+      <ol class="board" id="board"></ol>
+      <p class="muted" id="boardEmpty">No stops revealed yet. The first score lands here after the first round closes.</p>
+    </section>
+
+    <section>
+      <h2>All 10 contenders</h2>
+      <div class="panel" style="padding:4px 16px"><ul class="stops" id="stops"></ul></div>
+    </section>
+
+    <section class="panel">
+      <details class="org" id="org">
+        <summary>Organizer controls</summary>
+        <label for="pin">Organizer PIN</label>
+        <input id="pin" type="password" autocomplete="off" placeholder="The PIN you set in Supabase">
+        <label for="pick">Restaurant you’re at now</label>
+        <select id="pick"></select>
+        <button class="btn" id="openBtn">Open voting here</button>
+        <button class="btn warn" id="closeBtn">Close voting and reveal</button>
+        <p class="msg" id="orgMsg"></p>
+      </details>
+    </section>
+  </div>
+
+  <footer>May the best wrapper win.</footer>
+</main>
+
+<script>
+// ---- Settings ----
+const SUPABASE_URL = "https://frwimrsatujporejsapf.supabase.co";
+const SUPABASE_KEY = "sb_publishable_ClGZTf8lgRTjj6fi7oJKFw_ik-f8jIE"; // publishable key (safe to be public)
+const EXPECTED_VOTERS = 17;
+const POLL_MS = 3000;
+
+// ---- Helpers ----
+const $ = id => document.getElementById(id);
+const store = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
+};
+const mapUrl = addr => "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(addr + ", New York, NY");
+const fmt = n => (n === null || n === undefined) ? "–" : Number(n).toFixed(1);
+function el(tag, props, kids){
+  const e = document.createElement(tag);
+  if (props) for (const k in props){
+    if (k === "text") e.textContent = props[k];
+    else if (k === "cls") e.className = props[k];
+    else e.setAttribute(k, props[k]);
+  }
+  (kids || []).forEach(c => c && e.appendChild(typeof c === "string" ? document.createTextNode(c) : c));
+  return e;
+}
+function mapLink(addr){ return el("a", {cls:"map", href:mapUrl(addr), target:"_blank", rel:"noopener", text:addr}); }
+
+// ---- State ----
+let sb = null, dash = null, chosen = 0, pollTimer = null, busy = false;
+let voted = store.get("dc_voted", {});          // { restaurantId: score }
+let lastOpenId = store.get("dc_lastOpen", null);
+let revealId = store.get("dc_reveal", null);
+let boardMem = store.get("dc_board", {sig:"", ranks:{}, prev:{}});
+
+// ---- Setup ----
+function buildScores(){
+  const wrap = $("scores");
+  for (let i = 1; i <= 10; i++){
+    const b = el("button", {type:"button", "aria-pressed":"false", text:String(i)});
+    b.addEventListener("click", () => {
+      chosen = i;
+      wrap.querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed", x === b ? "true" : "false"));
+      $("voteBtn").disabled = false;
+    });
+    wrap.appendChild(b);
+  }
+  const dots = $("dots");
+  for (let i = 0; i < EXPECTED_VOTERS; i++) dots.appendChild(el("i"));
+}
+
+async function connect(key){
+  sb = window.supabase.createClient(SUPABASE_URL, key);
+  const { data, error } = await sb.rpc("get_dashboard");
+  if (error) throw error;
+  return data;
+}
+
+async function start(){
+  buildScores();
+  $("nick").value = store.get("dc_nick", "");
+  try{ $("pin").value = sessionStorage.getItem("dc_pin") || ""; }catch(e){}
+
+  const key = SUPABASE_KEY || store.get("dc_key", "");
+  if (!key){ $("setup").classList.remove("hidden"); return; }
+  try{
+    const data = await connect(key);
+    showApp(data);
+  }catch(e){
+    $("setup").classList.remove("hidden");
+    $("keyMsg").className = "msg err";
+    $("keyMsg").textContent = "Couldn’t reach the leaderboard: " + (e.message || e) + ". Check the key and your connection.";
+  }
+}
+
+$("keyBtn").addEventListener("click", async () => {
+  const key = $("keyInput").value.trim();
+  if (!key){ $("keyMsg").textContent = "Paste the key first."; return; }
+  $("keyMsg").className = "msg"; $("keyMsg").textContent = "Connecting…";
+  try{
+    const data = await connect(key);
+    store.set("dc_key", key);
+    $("setup").classList.add("hidden");
+    showApp(data);
+  }catch(e){
+    $("keyMsg").className = "msg err";
+    $("keyMsg").textContent = "That didn’t work: " + (e.message || e);
+  }
+});
+
+function showApp(data){
+  $("app").classList.remove("hidden");
+  render(data);
+  schedule();
+}
+
+// ---- Polling ----
+function schedule(){
+  clearTimeout(pollTimer);
+  pollTimer = setTimeout(poll, POLL_MS);
+}
+async function poll(){
+  if (document.hidden){ schedule(); return; }
+  try{
+    const { data, error } = await sb.rpc("get_dashboard");
+    if (!error && data) render(data);
+  }catch(e){}
+  schedule();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && sb) poll(); });
+async function refresh(){ try{ const { data } = await sb.rpc("get_dashboard"); if (data) render(data); }catch(e){} }
+
+// ---- Rendering ----
+function render(d){
+  dash = d;
+  const active = d.active_round || null;
+  const restaurants = d.restaurants || [];
+  const board = d.leaderboard || [];
+
+  // Detect a reveal: the round we saw open is now rated
+  if (active){
+    if (lastOpenId !== active.id){ lastOpenId = active.id; store.set("dc_lastOpen", lastOpenId); }
+    if (revealId !== null){ revealId = null; store.set("dc_reveal", null); }
+  } else if (lastOpenId !== null){
+    const r = restaurants.find(x => x.id === lastOpenId);
+    if (r && r.status === "rated"){ revealId = lastOpenId; store.set("dc_reveal", revealId); }
+    lastOpenId = null; store.set("dc_lastOpen", null);
+  }
+
+  updateBoardMemory(board);
+  renderNow(d, active, restaurants, board);
+  renderBoard(board);
+  renderStops(restaurants);
+  renderPicker(restaurants, active);
+}
+
+function renderNow(d, active, restaurants, board){
+  const state = $("nowState"), name = $("nowName"), addr = $("nowAddr");
+  addr.replaceChildren();
+  ["countArea","voteArea","votedArea","revealArea"].forEach(id => $(id).classList.add("hidden"));
+
+  if (active){
+    state.className = "state live";
+    state.textContent = "Voting is open";
+    name.textContent = active.name;
+    addr.appendChild(mapLink(active.address));
+
+    const n = Number(d.vote_count) || 0;
+    $("countArea").classList.remove("hidden");
+    $("dots").querySelectorAll("i").forEach((dot, i) => dot.classList.toggle("on", i < n));
+    $("countText").textContent = n + " of " + EXPECTED_VOTERS + " have voted" + (n >= EXPECTED_VOTERS ? ". Everyone’s in!" : ".");
+
+    const mine = voted[active.id];
+    if (mine){
+      const v = $("votedArea");
+      v.replaceChildren(
+        typeof mine === "number"
+          ? el("div", {}, ["You gave it a ", el("strong", {text:String(mine)}), "."])
+          : el("div", {}, [el("strong", {text:"Your vote is in."})]),
+        el("div", {cls:"small muted", text:"Only you can see that. Everyone’s scores are revealed together when the round closes."})
+      );
+      v.classList.remove("hidden");
+    } else {
+      $("voteArea").classList.remove("hidden");
+    }
+    return;
+  }
+
+  state.className = "state";
+  const r = revealId !== null ? restaurants.find(x => x.id === revealId) : null;
+  if (r){
+    state.textContent = "Round closed";
+    name.textContent = r.name;
+    addr.appendChild(mapLink(r.address));
+    const pos = board.findIndex(b => b.id === r.id);
+    const row = board[pos];
+    const box = $("revealArea");
+    box.replaceChildren();
+    const sign = el("div", {cls:"reveal"});
+    if (row){
+      sign.appendChild(el("div", {cls:"big"}, [fmt(row.average), el("small", {text:" / 10"})]));
+      sign.appendChild(el("div", {text: row.votes + (row.votes === 1 ? " vote" : " votes") + ". Now #" + (pos + 1) + " of " + board.length + " on the leaderboard."}));
+    } else {
+      sign.appendChild(el("div", {text:"Nobody voted this round, so it isn’t ranked."}));
+    }
+    box.appendChild(sign);
+    box.classList.remove("hidden");
+    return;
+  }
+
+  if (d.last_round_closed || board.length){
+    state.textContent = "Between stops";
+    name.textContent = "On to the next one";
+    addr.appendChild(el("span", {cls:"muted", text:"Voting opens when the organizer starts the next round."}));
+  } else {
+    state.textContent = "Before the first stop";
+    name.textContent = "Drinks at Sláinte";
+    addr.appendChild(el("span", {cls:"muted", text:"Pick your nickname now and keep this page open. Voting opens at the first restaurant."}));
+  }
+}
+
+function updateBoardMemory(board){
+  const sig = board.map(b => b.id + ":" + b.votes).join(",");
+  const ratedSig = board.map(b => b.id).slice().sort((a,b)=>a-b).join(",");
+  if (boardMem.sig === sig) return;
+  const ranks = {};
+  board.forEach((b, i) => ranks[b.id] = i + 1);
+  // Only shift "previous" when a new restaurant joins the board
+  if (boardMem.ratedSig !== ratedSig){ boardMem.prev = boardMem.ranks || {}; }
+  boardMem.ranks = ranks; boardMem.sig = sig; boardMem.ratedSig = ratedSig;
+  store.set("dc_board", boardMem);
+}
+
+function renderBoard(board){
+  const ol = $("board");
+  ol.replaceChildren();
+  $("boardEmpty").classList.toggle("hidden", board.length > 0);
+  const prev = boardMem.prev || {};
+  const hadPrev = Object.keys(prev).length > 0;
+  board.forEach((b, i) => {
+    const rank = i + 1;
+    let move = null;
+    if (hadPrev){
+      if (prev[b.id] === undefined) move = el("span", {cls:"up", text:"new"});
+      else if (prev[b.id] > rank) move = el("span", {cls:"up", text:"▲" + (prev[b.id] - rank)});
+      else if (prev[b.id] < rank) move = el("span", {cls:"down", text:"▼" + (rank - prev[b.id])});
+    }
+    const meta = el("div", {cls:"meta"}, [b.votes + (b.votes === 1 ? " vote" : " votes")]);
+    if (move){ meta.appendChild(document.createTextNode("  ")); meta.appendChild(move); }
+    ol.appendChild(el("li", {cls: rank === 1 ? "first" : ""}, [
+      el("div", {cls:"rk", text: rank === 1 ? "🥟" : String(rank)}),
+      el("div", {}, [el("div", {cls:"nm", text:b.name}), meta]),
+      el("div", {cls:"tag", text:fmt(b.average)})
+    ]));
+  });
+}
+
+function renderStops(restaurants){
+  const ul = $("stops");
+  ul.replaceChildren();
+  restaurants.forEach(r => {
+    let st;
+    if (r.status === "open") st = el("span", {cls:"st on", text:"Voting now"});
+    else if (r.status === "rated") st = el("span", {cls:"st done", text: r.average === null ? "No votes" : fmt(r.average) + " / 10"});
+    else st = el("span", {cls:"st", text:"Not visited yet"});
+    ul.appendChild(el("li", {}, [
+      el("div", {}, [el("div", {text:r.name, style:"font-weight:600"}), mapLink(r.address)]),
+      st
+    ]));
+  });
+}
+
+function renderPicker(restaurants, active){
+  const sel = $("pick");
+  if (document.activeElement === sel) return;
+  const keep = sel.value;
+  sel.replaceChildren();
+  const order = restaurants.slice().sort((a,b) => (a.status === "rated") - (b.status === "rated") || a.id - b.id);
+  order.forEach(r => {
+    const label = r.name + (r.status === "rated" ? " (already rated)" : r.status === "open" ? " (open now)" : "");
+    sel.appendChild(el("option", {value:String(r.id), text:label}));
+  });
+  if (keep && order.some(r => String(r.id) === keep)) sel.value = keep;
+  $("closeBtn").disabled = !active;
+}
+
+// ---- Voting ----
+$("nick").addEventListener("change", () => store.set("dc_nick", $("nick").value.trim()));
+$("voteBtn").addEventListener("click", async () => {
+  const nick = $("nick").value.trim();
+  const msg = $("voteMsg");
+  if (!nick){ msg.className = "msg err"; msg.textContent = "Add your nickname first."; $("nick").focus(); return; }
+  if (!chosen){ msg.className = "msg err"; msg.textContent = "Pick a score from 1 to 10."; return; }
+  const active = dash && dash.active_round;
+  if (!active) return;
+  $("voteBtn").disabled = true;
+  msg.className = "msg"; msg.textContent = "Sending…";
+  store.set("dc_nick", nick);
+  const { error } = await sb.rpc("submit_vote", { p_nickname: nick, p_score: chosen });
+  if (error){
+    msg.className = "msg err"; msg.textContent = error.message;
+    $("voteBtn").disabled = false;
+    if (/already voted/i.test(error.message)){ voted[active.id] = "(already in)"; store.set("dc_voted", voted); }
+    return;
+  }
+  voted[active.id] = chosen; store.set("dc_voted", voted);
+  chosen = 0;
+  $("scores").querySelectorAll("button").forEach(x => x.setAttribute("aria-pressed","false"));
+  msg.className = "msg"; msg.textContent = "Nobody sees scores until the round closes.";
+  refresh();
+});
+
+// ---- Organizer ----
+function pin(){ const p = $("pin").value; try{ sessionStorage.setItem("dc_pin", p); }catch(e){} return p; }
+function orgMsg(text, err){ const m = $("orgMsg"); m.className = "msg" + (err ? " err" : ""); m.textContent = text; }
+
+$("openBtn").addEventListener("click", async () => {
+  if (busy) return;
+  const id = Number($("pick").value);
+  const r = (dash.restaurants || []).find(x => x.id === id);
+  if (!pin()){ orgMsg("Enter the organizer PIN.", true); return; }
+  if (dash.active_round && dash.active_round.id !== id){
+    if (!confirm(dash.active_round.name + " is still open. Opening " + r.name + " will cancel that round without revealing it. Continue?")) return;
+  }
+  if (r && r.status === "rated"){
+    if (!confirm(r.name + " was already rated. Reopen it? People who already voted there can’t vote again.")) return;
+  }
+  busy = true;
+  const { data, error } = await sb.rpc("organizer_open_round", { p_pin: pin(), p_restaurant_id: id });
+  busy = false;
+  if (error) orgMsg(error.message, true); else orgMsg("Voting is open at " + r.name + ".");
+  refresh();
+});
+
+$("closeBtn").addEventListener("click", async () => {
+  if (busy || !dash.active_round) return;
+  if (!pin()){ orgMsg("Enter the organizer PIN.", true); return; }
+  const n = Number(dash.vote_count) || 0;
+  if (!confirm("Close voting at " + dash.active_round.name + " with " + n + " of " + EXPECTED_VOTERS + " votes and reveal the score?")) return;
+  busy = true;
+  lastOpenId = dash.active_round.id; store.set("dc_lastOpen", lastOpenId);
+  const { data, error } = await sb.rpc("organizer_close_round", { p_pin: pin() });
+  busy = false;
+  if (error) orgMsg(error.message, true); else orgMsg((data && data.message) || "Round closed.");
+  refresh();
+});
+
+start();
+</script>
+</body>
+</html>
