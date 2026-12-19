@@ -154,9 +154,13 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:10px 0 30px}
         <p class="small muted" id="countText"></p>
       </div>
 
-      <div id="voteArea" class="hidden">
+      <div id="nickArea">
         <label for="nick">Your nickname</label>
         <input id="nick" maxlength="24" autocomplete="nickname" placeholder="Use the same one all day">
+        <p class="small muted" id="nickNote" style="margin:6px 0 0"></p>
+      </div>
+
+      <div id="voteArea" class="hidden">
         <label id="scoreLabel">How good were the dumplings?</label>
         <div class="scores" id="scores" role="group" aria-labelledby="scoreLabel"></div>
         <button class="btn" id="voteBtn" disabled>Submit my score</button>
@@ -255,6 +259,7 @@ async function connect(key){
 async function start(){
   buildScores();
   $("nick").value = store.get("dc_nick", "");
+  nickNote();
   try{ $("pin").value = sessionStorage.getItem("dc_pin") || ""; }catch(e){}
 
   const key = SUPABASE_KEY || store.get("dc_key", "");
@@ -334,6 +339,7 @@ function renderNow(d, active, restaurants, board){
   const state = $("nowState"), name = $("nowName"), addr = $("nowAddr");
   addr.replaceChildren();
   ["countArea","voteArea","votedArea","revealArea"].forEach(id => $(id).classList.add("hidden"));
+  $("nickArea").classList.toggle("hidden", !!(active && voted[active.id]));
 
   if (active){
     state.className = "state live";
@@ -391,7 +397,7 @@ function renderNow(d, active, restaurants, board){
   } else {
     state.textContent = "Before the first stop";
     name.textContent = "Drinks at Sláinte";
-    addr.appendChild(el("span", {cls:"muted", text:"Pick your nickname now and keep this page open. Voting opens at the first restaurant."}));
+    addr.appendChild(el("span", {cls:"muted", text:"Set your nickname below and keep this page open. Voting opens at the first restaurant."}));
   }
 }
 
@@ -461,7 +467,11 @@ function renderPicker(restaurants, active){
 }
 
 // ---- Voting ----
-$("nick").addEventListener("change", () => store.set("dc_nick", $("nick").value.trim()));
+function nickNote(){
+  const n = $("nick").value.trim();
+  $("nickNote").textContent = n ? "Saved on this phone. You’ll vote as “" + n + "” at every stop." : "Pick one now and keep it all day.";
+}
+$("nick").addEventListener("input", () => { store.set("dc_nick", $("nick").value.trim()); nickNote(); });
 $("voteBtn").addEventListener("click", async () => {
   const nick = $("nick").value.trim();
   const msg = $("voteMsg");
