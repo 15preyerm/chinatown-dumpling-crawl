@@ -196,7 +196,7 @@ footer{text-align:center;color:var(--muted);font-size:13px;padding:10px 0 30px}
     </section>
   </div>
 
-  <footer>May the best wrapper win.</footer>
+  <footer>May the best wrapper win. (Version 4)</footer>
 </main>
 
 <script>
@@ -317,6 +317,18 @@ function render(d){
   const active = d.active_round || null;
   const restaurants = d.restaurants || [];
   const board = d.leaderboard || [];
+
+  // Database was reset (nothing open or rated): forget this phone's old test-day memory
+  if (restaurants.length && !restaurants.some(r => r.status !== "pending")){
+    voted = {}; store.set("dc_voted", voted);
+    revealId = null; store.set("dc_reveal", null);
+    lastOpenId = null; store.set("dc_lastOpen", null);
+    boardMem = {sig:"", ranks:{}, prev:{}}; store.set("dc_board", boardMem);
+  }
+  // A round with zero votes can't contain this phone's vote: drop any stale record
+  if (active && Number(d.vote_count) === 0 && voted[active.id] !== undefined){
+    delete voted[active.id]; store.set("dc_voted", voted);
+  }
 
   // Detect a reveal: the round we saw open is now rated
   if (active){
